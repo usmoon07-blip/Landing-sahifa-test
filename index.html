@@ -25,23 +25,50 @@
                #d45313 80%,
                var(--rust) 100%); }
 
-  /* Matte "marshmallow" tiles: big soft squares in a tight grid with thin seams,
-     full rows at the bottom, sparse at the top, offset so the left column is cut off.
+  /* Liquid glass tiles, recreating Figma's Glass effect from the tutorial:
+       Light -45° · 80%   → bright rim on the top-left edge, a weaker one bottom-right
+       Refraction 100     → edges bend the backdrop: a brighter band just inside the rim
+       Depth 70           → width of that edge band (~11% of the tile)
+       Frost 100          → strong backdrop blur
+       Dispersion 0, Splay 0 → no colour fringing, no spread
+     Tiles touch edge to edge, corner radius ~20%.
      No mask/opacity on tiles or their parent: either would cut them off from the backdrop they blur. */
   .tiles { position: absolute; inset: 0; pointer-events: none; }
-  /* Tiles touch edge to edge; a soft rust rim and a lighter frosted body keep each one readable */
-  .tile { position: absolute; border-radius: calc(var(--s) * .14);
-          background: rgba(255,240,228,calc(var(--a) * var(--o)));
-          -webkit-backdrop-filter: blur(calc(18px * var(--o))) saturate(110%);
-                  backdrop-filter: blur(calc(18px * var(--o))) saturate(110%);
+  /* A bright shape behind the glass (the tutorial's tip): each tile frosts its own patch
+     of it, so neighbouring tiles pick up different tones and the glass reads clearly */
+  .blob { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(18px); }
+  .blob.hot  { width: 70vmin; height: 70vmin; left: 48%; bottom: 8%; transform: translateX(-50%);
+               background: radial-gradient(circle, #ffe08a 0%, #ffb347 28%, #ff7722 55%, rgba(255,90,20,0) 72%); }
+  .blob.rust { width: 55vmin; height: 55vmin; right: -12vmin; bottom: 34%;
+               background: radial-gradient(circle, rgba(183,65,14,.9) 0%, rgba(183,65,14,.5) 40%, rgba(183,65,14,0) 70%); }
+  .tile { position: absolute; border-radius: calc(var(--s) * .2);
+          background:
+            linear-gradient(135deg, rgba(255,255,255,calc(.16 * var(--o))), rgba(255,255,255,calc(.04 * var(--o))) 55%, rgba(255,255,255,calc(.10 * var(--o)))),
+            rgba(255,236,220,calc(var(--a) * var(--o)));
+          -webkit-backdrop-filter: blur(calc(22px * var(--o))) saturate(140%) brightness(1.04);
+                  backdrop-filter: blur(calc(22px * var(--o))) saturate(140%) brightness(1.04);
           box-shadow:
-            inset 0 0 0 1px rgba(255,255,255,calc(.11 * var(--o))),
-            inset 0 0 calc(var(--s) * .18) rgba(183,65,14,calc(.22 * var(--o))),
-            inset 0 calc(var(--s) * .08) calc(var(--s) * .2) rgba(255,255,255,calc(.16 * var(--o))); }
+            /* depth band: refraction brightens the inside of the edge */
+            inset 0 0 calc(var(--s) * .11) rgba(255,255,255,calc(.30 * var(--o))),
+            /* light at -45°: top-left lit, bottom-right in soft shade (rust, never black) */
+            inset calc(var(--s) * .03) calc(var(--s) * .03) calc(var(--s) * .05) rgba(255,255,255,calc(.28 * var(--o))),
+            inset calc(var(--s) * -.03) calc(var(--s) * -.03) calc(var(--s) * .06) rgba(183,65,14,calc(.16 * var(--o))); }
+  /* glass rim: a 1.5px gradient stroke, strongest where the light hits */
+  .tile::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+                  background: linear-gradient(135deg,
+                    rgba(255,255,255,calc(.80 * var(--o))) 0%,
+                    rgba(255,255,255,calc(.18 * var(--o))) 35%,
+                    rgba(255,255,255,calc(.06 * var(--o))) 60%,
+                    rgba(255,255,255,calc(.45 * var(--o))) 100%);
+                  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+                  -webkit-mask-composite: xor;
+                          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 </style>
 </head>
 <body>
 <div class="stage" aria-hidden="true">
+  <div class="blob rust"></div>
+  <div class="blob hot"></div>
   <div class="tiles" id="tiles"></div>
 </div>
 
