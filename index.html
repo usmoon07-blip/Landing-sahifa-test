@@ -23,7 +23,7 @@
      matte, frosted tile in the colour of the gradient under it.
      Where the hero text sits — centre on desktop, left side on phones — the colour fades to a
      soft cream so the squares turn faint and low-contrast and the text stays readable.
-     Gradient: "Industrial Rust Glow" 45° — #FFE8D6 → #FF7722 → #B7410E. No black anywhere. */
+     Colours: cream #FFF3EA, then #FFE8D6 → #FF7722 → #B7410E, laid out like the reference. No black anywhere. */
 
   const STOPS = [
     [0,   [255, 232, 214]],   // #FFE8D6
@@ -60,12 +60,18 @@
       : { cx: W * .40, cy: H * .40, rx: W * .70,               ry: H * .23 };   // phone: left side
   }
 
-  // Colour of the field at a point
+  // Colour of the field at a point.
+  // Same layout as the reference: a broad band of colour running from the top-right corner
+  // down to the bottom (left of centre), deepest at the bottom, fading to cream on both sides —
+  // a large calm area in the top-left and a lighter bottom-right corner. In fire orange.
+  const BAND_A = [1.05, -.05], BAND_B = [.35, 1.05], BAND_W = .38;
   function field(x, y, W, H, z) {
-    let c = ramp((x + (H - y)) / (W + H));                       // 45°, peach bottom-left → rust top-right
-    const g = Math.hypot(x / W, (H - y) / H);                    // soft peach glow in the bottom-left corner
-    c = mix(c, STOPS[0][1], (1 - smooth(0, .45, g)) * .55);
-    const d = Math.hypot((x - z.cx) / z.rx, (y - z.cy) / z.ry);  // 0 at the text centre, 1 at its edge
+    const u = x / W, v = y / H;
+    const dx = BAND_B[0] - BAND_A[0], dy = BAND_B[1] - BAND_A[1], len = Math.hypot(dx, dy);
+    const dist = Math.abs((u - BAND_A[0]) * dy - (v - BAND_A[1]) * dx) / len;   // distance to the band's centre line
+    const k = Math.exp(-((dist / BAND_W) ** 2)) * (.35 + .65 * v);                  // stronger toward the bottom
+    let c = mix(CREAM, ramp(k), smooth(0, .25, k));                         // cream → peach → orange → rust
+    const d = Math.hypot((x - z.cx) / z.rx, (y - z.cy) / z.ry);                 // 0 at the text centre, 1 at its edge
     return mix(c, CREAM, (1 - smooth(.55, 1.25, d)) * .94);
   }
 
