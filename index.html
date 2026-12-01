@@ -3,71 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>usmoai — Telegram bot, AI yordamchi va saytlar</title>
-<meta name="description" content="usmoai — biznesingiz uchun Telegram bot, Mini App, AI yordamchi va landing saytlar. G‘oyadan ishga tushirishgacha.">
-<meta property="og:title" content="usmoai — biznesingiz uchun aqlli botlar">
-<meta property="og:description" content="Telegram bot, Mini App, AI yordamchi va saytlar.">
-<meta name="theme-color" content="#f4f2ef">
+<title>usmoai</title>
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="brand/usmoai/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="brand/usmoai/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --ink: #121212;
-    --ink-2: #5d5a57;
-    --ink-3: #8f8a85;
-    --fire: #ff5a1f;
-    --fire-2: #ffa04a;
-    --fire-3: #ff3d0f;
-    --line: rgba(18, 18, 18, .06);
-    --gutter: clamp(16px, 5vw, 72px);
-  }
+  /* Logo "u" gradient: #FFA04A → #FF4A12 */
+  :root { --fire-light: #ffa04a; --fire: #ff4a12; }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: #f4f2ef; color: var(--ink); font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
-  a { color: inherit; text-decoration: none; }
-  svg { display: block; }
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
 
-  /* ================= HERO ================= */
-  .hero { position: relative; min-height: 100svh; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; overflow: hidden; isolation: isolate; }
+  /* Fills exactly one phone screen: fire at the bottom, rising and turning white by mid-screen */
+  .stage { position: fixed; inset: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate;
+           background: linear-gradient(0deg,
+             var(--fire) 0%,
+             #ff6a26 12%,
+             #ff8a3a 24%,
+             var(--fire-light) 32%,
+             #ffb878 38%,
+             #ffd3aa 43%,
+             #ffeddc 47.5%,
+             #fffaf5 50%,
+             #ffffff 53%,
+             #ffffff 100%); }
 
-  /* 1 — sky → white → fire background (orange takes the lower half) */
-  .bg { position: absolute; inset: 0; z-index: -5;
-        background: linear-gradient(180deg,
-          #5b8cff 0%, #9dbbff 7%, #d6e3fb 16%, #eef2f8 25%, #f4f3f1 36%,
-          #f7efe4 46%, #fbe0bf 55%, #ffcb86 64%, #ffb25a 73%, #ff8d36 83%, #ff6420 92%, #ff3d0f 100%); }
+  /* Fine fluted stripes (white only), visible on the fire half */
+  .flutes { position: absolute; inset: 0; pointer-events: none;
+            background: repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 1px, rgba(255,255,255,0) 1px 6px);
+            -webkit-mask: linear-gradient(0deg, #000 0%, rgba(0,0,0,.6) 30%, transparent 50%);
+                    mask: linear-gradient(0deg, #000 0%, rgba(0,0,0,.6) 30%, transparent 50%); }
 
-  /* 2 — fluted glass stripes, strongest at the blue top and the orange bottom */
-  .flutes { position: absolute; inset: 0; z-index: -4; pointer-events: none;
-            background:
-              repeating-linear-gradient(90deg,
-                rgba(255,255,255,.22) 0 1px, rgba(255,255,255,0) 1px 5px,
-                rgba(0,0,0,.035) 5px 6px, rgba(255,255,255,0) 6px 9px);
-            -webkit-mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.35) 22%, transparent 40%, transparent 52%, rgba(0,0,0,.5) 68%, #000 100%);
-                    mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.35) 22%, transparent 40%, transparent 52%, rgba(0,0,0,.5) 68%, #000 100%); }
-
-  /* 3 — film grain */
-  .grain { position: absolute; inset: 0; z-index: -3; pointer-events: none; opacity: .35; mix-blend-mode: soft-light;
-           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-
-  /* 4 — thin column guides like an editorial grid */
-  .guides { position: absolute; inset: 0 var(--gutter); z-index: -2; pointer-events: none; display: grid; grid-template-columns: repeat(var(--cols, 8), 1fr);
-            -webkit-mask: linear-gradient(180deg, transparent 0%, #000 12%, #000 60%, transparent 92%);
-                    mask: linear-gradient(180deg, transparent 0%, #000 12%, #000 60%, transparent 92%); }
-  .guides i { border-left: 1px solid var(--line); }
-  .guides i:last-child { border-right: 1px solid var(--line); }
-
-  /* 5 — soft hot glow behind the tiles so the glass has something to refract */
-  .glow { position: absolute; z-index: -2; pointer-events: none; border-radius: 50%; filter: blur(60px); }
-  .glow.a { width: 70vw; height: 70vw; max-width: 900px; max-height: 900px; right: -18vw; bottom: -30vw; background: radial-gradient(closest-side, rgba(255,61,15,.75), rgba(255,120,40,.35) 55%, transparent); }
-  .glow.b { width: 50vw; height: 40vw; left: -15vw; bottom: -18vw; background: radial-gradient(closest-side, rgba(255,170,80,.55), transparent); }
-
-  /* 6 — liquid glass tiles: dense at the bottom, dissolving as they rise */
-  .tiles { position: absolute; left: 0; right: 0; bottom: 0; height: 62%; z-index: -1; pointer-events: none;
-           -webkit-mask: linear-gradient(0deg, #000 0%, #000 30%, rgba(0,0,0,.55) 62%, transparent 100%);
-                   mask: linear-gradient(0deg, #000 0%, #000 30%, rgba(0,0,0,.55) 62%, transparent 100%); }
+  /* Liquid glass tiles: dense at the bottom, fading out by mid-screen */
+  .tiles { position: absolute; left: 0; right: 0; bottom: 0; height: 52%; pointer-events: none;
+           -webkit-mask: linear-gradient(0deg, #000 0%, #000 25%, rgba(0,0,0,.5) 60%, transparent 100%);
+                   mask: linear-gradient(0deg, #000 0%, #000 25%, rgba(0,0,0,.5) 60%, transparent 100%); }
   .tile { position: absolute; border-radius: calc(var(--s) * .16);
           background:
             radial-gradient(120% 90% at 30% 0%, rgba(255,255,255,.55), rgba(255,255,255,0) 55%),
@@ -75,175 +44,39 @@
           -webkit-backdrop-filter: blur(14px) saturate(170%) brightness(1.06);
                   backdrop-filter: blur(14px) saturate(170%) brightness(1.06);
           border: 1px solid rgba(255,255,255,.5);
-          box-shadow:
-            inset 0 1px 0 rgba(255,255,255,.85),
-            inset 0 -1px 0 rgba(255,255,255,.18),
-            inset 0 -14px 24px -12px rgba(255,255,255,.35),
-            0 10px 30px -18px rgba(160, 40, 0, .45);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -14px 24px -12px rgba(255,255,255,.35), 0 10px 30px -18px rgba(255,74,18,.55);
           opacity: var(--o);
           transition: opacity .9s ease, transform .9s cubic-bezier(.2,.8,.2,1);
           animation: breathe var(--d) ease-in-out var(--dl) infinite alternate; }
-  .tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-                 background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.45) 50%, transparent 65%);
-                 background-size: 260% 100%; background-position: 120% 0; opacity: 0; transition: opacity .6s; }
   .tile.lit { opacity: min(1, calc(var(--o) + .35)); transform: translateY(-3px); }
-  .tile.lit::after { opacity: 1; animation: sheen 1.4s ease; }
   @keyframes breathe { from { transform: translateY(0); } to { transform: translateY(calc(var(--s) * -.04)); } }
-  @keyframes sheen { from { background-position: 120% 0; } to { background-position: -40% 0; } }
-
-  /* ---------- nav ---------- */
-  .nav { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px var(--gutter); }
-  .logo { display: inline-flex; align-items: center; gap: 8px; font-family: "Poppins", sans-serif; font-weight: 600; font-size: 21px; letter-spacing: -.03em; color: var(--ink); }
-  .logo svg { width: 30px; height: 30px; }
-  .logo em { font-style: normal; background: linear-gradient(100deg, var(--fire-2), var(--fire) 60%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .menu { display: flex; gap: 4px; padding: 5px; border-radius: 999px;
-          background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.7);
-          -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 8px 24px -16px rgba(30,40,80,.35); }
-  .menu a { padding: 8px 15px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink-2); transition: background .25s, color .25s; }
-  .menu a:hover { background: rgba(255,255,255,.75); color: var(--ink); }
-  .nav-cta { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #fff; background: var(--ink); box-shadow: 0 10px 24px -12px rgba(0,0,0,.5); transition: transform .2s; }
-  .nav-cta:hover { transform: translateY(-1px); }
-
-  /* ---------- copy ---------- */
-  .copy { position: relative; z-index: 4; flex: 1; display: flex; flex-direction: column; padding: clamp(28px, 6vh, 72px) var(--gutter) 0; }
-  .kicker { font-size: 13px; font-weight: 700; letter-spacing: .14em; line-height: 1.15; text-transform: uppercase; color: var(--fire-3); }
-  h1 { margin: 22px 0 0; font-weight: 500; font-size: clamp(50px, 10.4vw, 148px); line-height: .95; letter-spacing: -0.055em; max-width: 11ch; }
-  h1 .soft { color: #3a3836; }
-  h1 .hot { position: relative; display: inline-block; padding-bottom: .08em; font-weight: 600;
-            background: linear-gradient(95deg, #ff3d0f 0%, #ff6a1f 45%, #ffa04a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .spark { position: absolute; top: -.05em; right: -.42em; width: .38em; height: .38em; color: #ff6a1f; animation: twinkle 3.2s ease-in-out infinite; }
-  .spark.sm { top: -.24em; right: -.6em; width: .18em; height: .18em; animation-delay: .8s; }
-  @keyframes twinkle { 0%,100% { transform: scale(1) rotate(0); opacity: 1; } 50% { transform: scale(.75) rotate(20deg); opacity: .7; } }
-  .chip { display: inline-flex; align-items: center; gap: 7px; margin-top: 16px; padding: 7px 13px 7px 9px; border-radius: 999px; transform: rotate(-4deg); width: max-content;
-          font-size: 13px; font-weight: 600; color: #ff4a12;
-          background: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.9);
-          -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-          box-shadow: inset 0 1px 0 #fff, 0 10px 24px -14px rgba(255,74,18,.55); }
-  .chip svg { width: 16px; height: 16px; }
-  .lead { margin: clamp(28px, 6vh, 64px) 0 0; max-width: 23ch; font-size: clamp(20px, 2.3vw, 30px); line-height: 1.22; letter-spacing: -.02em; color: var(--ink); }
-  .lead span { color: var(--ink-3); }
-
-  .foot { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 40px 0 clamp(28px, 6vh, 56px); }
-  .label { font-size: clamp(20px, 2.2vw, 30px); line-height: 1.1; letter-spacing: -.03em; color: #1e1b19; }
-  .label span { display: block; color: rgba(30,27,25,.55); }
-  .ctas { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
-  .btn { display: inline-flex; align-items: center; gap: 12px; padding: 12px 12px 12px 24px; border-radius: 999px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
-  .btn:hover { transform: translateY(-2px); }
-  .btn .arr { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
-  .btn .arr svg { width: 16px; height: 16px; }
-  .btn.glass { color: #ff4a12; background: rgba(255,255,255,.86); border: 1px solid rgba(255,255,255,.95);
-               -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
-               box-shadow: inset 0 1px 0 #fff, inset 0 -10px 20px -14px rgba(255,90,31,.35), 0 18px 40px -18px rgba(150,30,0,.55); }
-  .btn.glass .arr { color: #fff; background: linear-gradient(140deg, #ffa04a, #ff4a12); box-shadow: 0 6px 14px -6px rgba(255,74,18,.8); }
-  .btn.ghost { padding: 12px 22px; color: #fff; background: rgba(255,90,31,.22); border: 1px solid rgba(255,255,255,.55);
-               -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
-
-  .btn:focus-visible, .menu a:focus-visible, .nav-cta:focus-visible, .logo:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-
-  /* entrance */
-  .rise { opacity: 0; transform: translateY(18px); animation: rise .9s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: var(--t, 0s); }
-  @keyframes rise { to { opacity: 1; transform: none; } }
-
-  @media (max-width: 860px) {
-    .menu { display: none; }
-    .foot { flex-direction: column; align-items: stretch; }
-    .label { display: none; }
-    .ctas { justify-content: stretch; }
-    .btn { justify-content: space-between; }
-    .btn.ghost { justify-content: center; }
-    .ctas .btn { flex: 1 1 100%; }
-  }
-  @media (max-width: 420px) {
-    .nav-cta { padding: 10px 14px; font-size: 13px; }
-    h1 { font-size: clamp(46px, 14.2vw, 64px); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .tile, .spark { animation: none; }
-    .rise { animation: none; opacity: 1; transform: none; }
-  }
+  @media (prefers-reduced-motion: reduce) { .tile { animation: none; } }
 </style>
 </head>
 <body>
-
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <linearGradient id="fireG" gradientUnits="userSpaceOnUse" x1="14" y1="8" x2="86" y2="92"><stop offset="0" stop-color="#ffa04a"/><stop offset="1" stop-color="#ff4a12"/></linearGradient>
-    <symbol id="i-usmo" viewBox="0 0 100 100"><g transform="translate(1.25 1.75)"><path d="M26 36 V58 A22 22 0 0 0 70 58 V40" fill="none" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="18" r="8" stroke="none"/></g></symbol>
-    <symbol id="i-spark" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12C11.4 17.8 6.2 12.6 0 12 6.2 11.4 11.4 6.2 12 0Z"/></symbol>
-    <symbol id="i-arr" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-tg" viewBox="0 0 24 24"><path fill="currentColor" d="M21.9 4.6 18.7 19.7c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.3 13.4l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.5 3.2c.9-.3 1.6.2 1.4 1.4Z"/></symbol>
-  </defs>
-</svg>
-
-<header class="hero" id="top">
-  <div class="bg"></div>
+<div class="stage" aria-hidden="true">
+  <div class="tiles" id="tiles"></div>
   <div class="flutes"></div>
-  <div class="glow a"></div>
-  <div class="glow b"></div>
-  <div class="guides" id="guides" aria-hidden="true"></div>
-  <div class="tiles" id="tiles" aria-hidden="true"></div>
-  <div class="grain"></div>
-
-  <nav class="nav rise" style="--t:.05s" aria-label="Asosiy menyu">
-    <a class="logo" href="#top" aria-label="usmoai — bosh sahifa"><svg viewBox="0 0 100 100"><use href="#i-usmo" fill="url(#fireG)" stroke="url(#fireG)"/></svg><span>usmo<em>ai</em></span></a>
-    <div class="menu">
-      <a href="#xizmatlar">Xizmatlar</a>
-      <a href="#ishlar">Ishlar</a>
-      <a href="#tariflar">Tariflar</a>
-      <a href="#aloqa">Aloqa</a>
-    </div>
-    <a class="nav-cta" href="https://t.me/usmoai" target="_blank" rel="noopener" data-order>Buyurtma</a>
-  </nav>
-
-  <div class="copy">
-    <div class="kicker rise" style="--t:.15s">AI studiya<br>2026</div>
-    <h1 class="rise" style="--t:.25s">Biznesingiz <span class="soft">uchun</span> <span class="hot">aqlli&nbsp;bot<svg class="spark" aria-hidden="true"><use href="#i-spark"/></svg><svg class="spark sm" aria-hidden="true"><use href="#i-spark"/></svg></span></h1>
-    <a class="chip rise" style="--t:.4s" href="https://t.me/usmoai" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-tg"/></svg>@usmoai</a>
-    <p class="lead rise" style="--t:.5s">Telegram bot, Mini App, AI yordamchi <span>va saytlar — g‘oyadan ishga tushirishgacha</span></p>
-
-    <div class="foot">
-      <div class="label rise" style="--t:.6s">Telegram · AI<span>Web · Mini App</span></div>
-      <div class="ctas rise" style="--t:.65s">
-        <a class="btn ghost" href="#xizmatlar">Xizmatlarni ko‘rish</a>
-        <a class="btn glass" href="https://t.me/usmoai" target="_blank" rel="noopener" data-order>Buyurtma berish <span class="arr"><svg aria-hidden="true"><use href="#i-arr"/></svg></span></a>
-      </div>
-    </div>
-  </div>
-</header>
+</div>
 
 <script>
-  // Orders go to Telegram with a ready-made first message
-  const ORDER_TEXT = "Assalomu alaykum! Saytingizdan keldim, bot/sayt buyurtma qilmoqchiman.";
-  document.querySelectorAll("[data-order]").forEach(a => a.href = "https://t.me/usmoai?text=" + encodeURIComponent(ORDER_TEXT));
-
-  // Column guides + liquid glass tiles, rebuilt on resize
-  const guides = document.getElementById("guides");
   const tiles = document.getElementById("tiles");
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
   function build() {
     const w = innerWidth;
     const cols = w < 560 ? 5 : w < 1000 ? 7 : 10;
-    guides.style.setProperty("--cols", cols);
-    guides.innerHTML = "<i></i>".repeat(cols);
-
     const gap = w < 560 ? 6 : 10;
     const size = (w - gap * (cols - 1)) / cols;
     const rows = Math.ceil(tiles.clientHeight / (size + gap)) + 1;
     const r = rand(7);
     let html = "";
     for (let y = 0; y < rows; y++) {
-      const fromBottom = y / Math.max(1, rows - 1);           // 0 = bottom row, 1 = top row
+      const up = y / Math.max(1, rows - 1);                    // 0 = bottom row, 1 = top row
       for (let x = 0; x < cols; x++) {
-        const keep = 1 - fromBottom * .85;                     // fewer tiles as they rise
-        if (r() > keep) continue;
-        const o = (0.95 - fromBottom * .55) * (.7 + r() * .3);
-        const left = x * (size + gap);
-        const bottom = y * (size + gap) - size * .35;
-        html += `<span class="tile" style="--s:${size}px;--o:${o.toFixed(2)};--d:${(5 + r() * 5).toFixed(1)}s;--dl:-${(r() * 6).toFixed(1)}s;left:${left}px;bottom:${bottom}px;width:${size}px;height:${size}px"></span>`;
+        if (r() > 1 - up * .85) continue;                      // fewer tiles as they rise
+        const o = (0.95 - up * .55) * (.7 + r() * .3);
+        html += `<span class="tile" style="--s:${size}px;--o:${o.toFixed(2)};--d:${(5 + r() * 5).toFixed(1)}s;--dl:-${(r() * 6).toFixed(1)}s;left:${x * (size + gap)}px;bottom:${y * (size + gap) - size * .35}px;width:${size}px;height:${size}px"></span>`;
       }
     }
     tiles.innerHTML = html;
@@ -251,17 +84,7 @@
   build();
   let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(build, 150); });
 
-  // Light up the glass under the pointer
-  if (!reduce) {
-    let last;
-    addEventListener("pointermove", e => {
-      const el = [...tiles.children].find(n => { const b = n.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; });
-      if (el === last) return;
-      if (last) last.classList.remove("lit");
-      if (el) el.classList.add("lit");
-      last = el;
-    }, { passive: true });
-    // A slow random shimmer so the glass feels alive on phones too
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     setInterval(() => {
       const list = tiles.children; if (!list.length) return;
       const el = list[Math.floor(Math.random() * list.length)];
