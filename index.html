@@ -4,54 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>usmoai</title>
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f3ede6">
 <link rel="icon" href="brand/usmoai/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="brand/usmoai/apple-touch-icon.png">
 <style>
-  /* Logo "u" gradient: #FFA04A → #FF4A12 */
-  :root { --fire-light: #ffa04a; --fire: #ff4a12; }
+  /* Logo "u" gradient: #FFA04A → #FF4A12. Base is a soft warm cream instead of pure white. */
+  :root { --fire-light: #ffa04a; --fire: #ff4a12; --cream: #f3ede6; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: var(--cream); overflow: hidden; }
 
-  /* Fills exactly one phone screen: fire at the bottom, rising and turning white by mid-screen */
+  /* One phone screen. Calm cream in the upper left, heat building diagonally
+     toward the lower right, with a hot glow on the right edge (as in the reference). */
   .stage { position: fixed; inset: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate;
-           background: linear-gradient(0deg,
-             var(--fire) 0%,
-             #ff6a26 12%,
-             #ff8a3a 24%,
-             var(--fire-light) 32%,
-             #ffb878 38%,
-             #ffd3aa 43%,
-             #ffeddc 47.5%,
-             #fffaf5 50%,
-             #ffffff 53%,
-             #ffffff 100%); }
+           background:
+             radial-gradient(65% 32% at 108% 46%, rgba(255,74,18,.70), rgba(255,74,18,0) 72%),
+             radial-gradient(80% 40% at 100% 104%, rgba(255,160,74,.95), rgba(255,160,74,0) 75%),
+             linear-gradient(162deg,
+               var(--cream) 0%,
+               var(--cream) 26%,
+               #f5e1cf 38%,
+               #fbc596 50%,
+               #ff9a50 62%,
+               #ff7330 74%,
+               #ff5a1f 86%,
+               #ff7a2e 100%); }
 
-  /* Fine fluted stripes (white only), visible on the fire half */
-  .flutes { position: absolute; inset: 0; pointer-events: none;
-            background: repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 1px, rgba(255,255,255,0) 1px 6px);
-            -webkit-mask: linear-gradient(0deg, #000 0%, rgba(0,0,0,.6) 30%, transparent 50%);
-                    mask: linear-gradient(0deg, #000 0%, rgba(0,0,0,.6) 30%, transparent 50%); }
-
-  /* Matte "marshmallow" tiles: soft frosted pillows in a tight grid,
-     full rows at the bottom, thinning out and fading by mid-screen */
-  /* no mask here: a mask would cut the tiles off from the backdrop they blur */
-  .tiles { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; pointer-events: none; }
-  /* Fading is done with alpha and blur strength, not opacity:
-     opacity would let the sharp stripes behind show through the frosted glass */
-  .tile { position: absolute; border-radius: calc(var(--s) * .17);
+  /* Matte "marshmallow" tiles: big soft squares in a tight grid with thin seams,
+     full rows at the bottom, sparse at the top, offset so the left column is cut off.
+     No mask/opacity on tiles or their parent: either would cut them off from the backdrop they blur. */
+  .tiles { position: absolute; left: 0; right: 0; bottom: 0; height: 66%; pointer-events: none; }
+  .tile { position: absolute; border-radius: calc(var(--s) * .12);
           background: rgba(255,255,255,calc(var(--a) * var(--o)));
-          -webkit-backdrop-filter: blur(calc(20px * var(--o))) saturate(115%);
-                  backdrop-filter: blur(calc(20px * var(--o))) saturate(115%);
+          -webkit-backdrop-filter: blur(calc(24px * var(--o))) saturate(118%);
+                  backdrop-filter: blur(calc(24px * var(--o))) saturate(118%);
           box-shadow:
-            inset 0 0 calc(var(--s) * .22) rgba(255,255,255,calc(.22 * var(--o))),
-            inset 0 calc(var(--s) * -.06) calc(var(--s) * .18) rgba(255,74,18,calc(.10 * var(--o))),
-            0 0 calc(var(--s) * .08) rgba(255,255,255,calc(.10 * var(--o))); }
+            inset 0 0 calc(var(--s) * .16) rgba(255,255,255,calc(.20 * var(--o))),
+            inset 0 calc(var(--s) * .05) calc(var(--s) * .14) rgba(255,255,255,calc(.10 * var(--o))),
+            0 0 calc(var(--s) * .05) rgba(255,255,255,calc(.12 * var(--o))); }
 </style>
 </head>
 <body>
 <div class="stage" aria-hidden="true">
-  <div class="flutes"></div>
   <div class="tiles" id="tiles"></div>
 </div>
 
@@ -61,27 +54,29 @@
 
   function build() {
     const w = innerWidth;
-    const cols = Math.max(5, Math.round(w / 92));             // ~92px squares, like the reference
-    const gap = 3;
-    const size = (w - gap * (cols - 1)) / cols;
-    const rows = Math.ceil(tiles.clientHeight / (size + gap)) + 1;
-    const r = rand(11);
+    // Reference: about 3.8 tiles across a phone, thin seams between them
+    const size = Math.min(w / 3.8, 190);
+    const gap = Math.max(4, Math.round(size * .045));
+    const step = size + gap;
+    const startX = -size * .82;                                 // left column only partly on screen
+    const cols = Math.ceil((w - startX) / step);
+    const rows = Math.ceil(tiles.clientHeight / step) + 1;
+    const r = rand(5);
     let html = "";
     for (let y = 0; y < rows; y++) {
-      const up = y / Math.max(1, rows - 1);                    // 0 = bottom row, 1 = top row
+      const up = y / Math.max(1, rows - 1);                     // 0 = bottom row, 1 = top row
       for (let x = 0; x < cols; x++) {
-        const right = x / Math.max(1, cols - 1);               // upper rows keep more tiles on the right
-        const keep = up < .3 ? 1 : 1 - (up - .3) * 1.5 + right * .4;
+        const right = x / Math.max(1, cols - 1);
+        const keep = up < .5 ? 1 : 1.1 - (up - .5) * 2.4 + right * .55;   // upper rows thin out, keep the right side
         if (r() > keep) continue;
-        const o = Math.pow(1 - up, .9) * (.85 + r() * .15);    // fade out as they rise
-        html += `<span class="tile" style="--s:${size}px;--o:${o.toFixed(2)};--a:${(.07 + r() * .14).toFixed(2)};left:${x * (size + gap)}px;bottom:${y * (size + gap) - size * .3}px;width:${size}px;height:${size}px"></span>`;
+        const o = Math.min(1, (1 - up * .55) * (.88 + r() * .12));
+        html += `<span class="tile" style="--s:${size}px;--o:${o.toFixed(2)};--a:${(.10 + r() * .08).toFixed(2)};left:${startX + x * step}px;bottom:${y * step - size * .2}px;width:${size}px;height:${size}px"></span>`;
       }
     }
     tiles.innerHTML = html;
   }
   build();
   let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(build, 150); });
-
 </script>
 </body>
 </html>
