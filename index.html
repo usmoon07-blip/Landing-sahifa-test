@@ -103,7 +103,7 @@
     const cell = Math.floor(DW / cols);                           // integer cell size
     const ox = Math.floor((DW - cols * cell) / 2);                // centre the leftover pixels
     const rows = Math.ceil(DH / cell);
-    const gap = Math.max(1, Math.round(1.5 * dpr));
+    const gap = 0;                                                // squares sit right against each other
     const s = cell - gap, r = Math.round(s * .2);
 
     // seams: a smooth copy of the field, a touch lighter (a touch deeper in the cream zone)
@@ -136,9 +136,13 @@
         c[0] += f[0] / 9; c[1] += f[1] / 9; c[2] += f[2] / 9;
       }
 
+      // frosted, flat, matte; a soft halo in its own colour blurs the edge into its neighbours
       roundRect(ctx, X, Y, s, s, r);
-      ctx.fillStyle = rgb(mix(c, WHITE, .06));                    // frosted, flat, matte
+      const fill = rgb(mix(c, WHITE, .06));
+      ctx.fillStyle = fill;
+      ctx.shadowColor = fill; ctx.shadowBlur = s * .18;
       ctx.fill();
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
 
       // depth band: soft light just inside the edge
       ctx.save();
@@ -152,9 +156,9 @@
 
       // rim, light from -45° at 80%
       const rim = ctx.createLinearGradient(X, Y, X + s, Y + s);
-      rim.addColorStop(0,   "rgba(255,255,255,0.48)");
-      rim.addColorStop(.5,  "rgba(255,255,255,0.06)");
-      rim.addColorStop(1,   "rgba(255,255,255,0.20)");
+      rim.addColorStop(0,   "rgba(255,255,255,0.30)");
+      rim.addColorStop(.5,  "rgba(255,255,255,0.03)");
+      rim.addColorStop(1,   "rgba(255,255,255,0.12)");
       roundRect(ctx, X + lw / 2, Y + lw / 2, s - lw, s - lw, r);
       ctx.strokeStyle = rim;
       ctx.lineWidth = lw;
