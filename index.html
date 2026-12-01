@@ -4,30 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>usmoai</title>
-<meta name="theme-color" content="#f3ede6">
+<meta name="theme-color" content="#b7410e">
 <link rel="icon" href="brand/usmoai/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="brand/usmoai/apple-touch-icon.png">
 <style>
-  /* Logo "u" gradient: #FFA04A → #FF4A12. Base is a soft warm cream instead of pure white. */
-  :root { --fire-light: #ffa04a; --fire: #ff4a12; --cream: #f3ede6; }
+  /* "Industrial Rust Glow" gradient, 45°: #FFE8D6 → #FF7722 → #B7410E */
+  :root { --peach: #ffe8d6; --orange: #ff7722; --rust: #b7410e; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--cream); overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: var(--orange); overflow: hidden; }
 
-  /* One phone screen. Calm cream in the upper left, heat building diagonally
-     toward the lower right, with a hot glow on the right edge (as in the reference). */
+  /* One phone screen: soft peach glow in the lower left, rust in the upper right */
   .stage { position: fixed; inset: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate;
            background:
-             radial-gradient(65% 32% at 108% 46%, rgba(255,74,18,.70), rgba(255,74,18,0) 72%),
-             radial-gradient(80% 40% at 100% 104%, rgba(255,160,74,.95), rgba(255,160,74,0) 75%),
-             linear-gradient(162deg,
-               var(--cream) 0%,
-               var(--cream) 26%,
-               #f5e1cf 38%,
-               #fbc596 50%,
-               #ff9a50 62%,
-               #ff7330 74%,
-               #ff5a1f 86%,
-               #ff7a2e 100%); }
+             radial-gradient(75% 45% at 0% 100%, rgba(255,232,214,.95), rgba(255,232,214,0) 70%),
+             linear-gradient(45deg,
+               var(--peach) 0%,
+               #ffb27a 16%,
+               var(--orange) 42%,
+               #f2661a 62%,
+               #d45313 80%,
+               var(--rust) 100%); }
 
   /* Matte "marshmallow" tiles: big soft squares in a tight grid with thin seams,
      full rows at the bottom, sparse at the top, offset so the left column is cut off.
