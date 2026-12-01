@@ -4,110 +4,147 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>usmoai</title>
-<meta name="theme-color" content="#b7410e">
+<meta name="theme-color" content="#ff7722">
 <link rel="icon" href="brand/usmoai/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="brand/usmoai/apple-touch-icon.png">
 <style>
-  /* "Industrial Rust Glow" gradient, 45°: #FFE8D6 → #FF7722 → #B7410E */
-  :root { --peach: #ffe8d6; --orange: #ff7722; --rust: #b7410e; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--orange); overflow: hidden; }
-
-  /* One phone screen: soft peach glow in the lower left, rust in the upper right */
-  .stage { position: fixed; inset: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate;
-           background:
-             radial-gradient(75% 45% at 0% 100%, rgba(255,232,214,.95), rgba(255,232,214,0) 70%),
-             linear-gradient(45deg,
-               var(--peach) 0%,
-               #ffb27a 16%,
-               var(--orange) 42%,
-               #f2661a 62%,
-               #d45313 80%,
-               var(--rust) 100%); }
-
-  /* Liquid glass tiles, recreating Figma's Glass effect from the tutorial:
-       Light -45° · 80%   → bright rim on the top-left edge, a weaker one bottom-right
-       Refraction 100     → edges bend the backdrop: a brighter band just inside the rim
-       Depth 70           → width of that edge band (~11% of the tile)
-       Frost 100          → strong backdrop blur
-       Dispersion 0, Splay 0 → no colour fringing, no spread
-     Tiles touch edge to edge, corner radius ~20%.
-     No mask/opacity on tiles or their parent: either would cut them off from the backdrop they blur. */
-  .tiles { position: absolute; inset: 0; pointer-events: none; }
-  /* A bright shape behind the glass (the tutorial's tip): each tile frosts its own patch
-     of it, so neighbouring tiles pick up different tones and the glass reads clearly */
-  .blob { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(18px); }
-  .blob.hot  { width: 70vmin; height: 70vmin; left: 48%; bottom: 8%; transform: translateX(-50%);
-               background: radial-gradient(circle, #ffe08a 0%, #ffb347 28%, #ff7722 55%, rgba(255,90,20,0) 72%); }
-  .blob.rust { width: 55vmin; height: 55vmin; right: -12vmin; bottom: 34%;
-               background: radial-gradient(circle, rgba(183,65,14,.9) 0%, rgba(183,65,14,.5) 40%, rgba(183,65,14,0) 70%); }
-  .tile { position: absolute; border-radius: calc(var(--s) * .2);
-          background:
-            linear-gradient(135deg, rgba(255,255,255,calc(.16 * var(--o))), rgba(255,255,255,calc(.04 * var(--o))) 55%, rgba(255,255,255,calc(.10 * var(--o)))),
-            rgba(255,236,220,calc(var(--a) * var(--o)));
-          -webkit-backdrop-filter: blur(calc(22px * var(--o))) saturate(140%) brightness(1.04);
-                  backdrop-filter: blur(calc(22px * var(--o))) saturate(140%) brightness(1.04);
-          box-shadow:
-            /* depth band: refraction brightens the inside of the edge */
-            inset 0 0 calc(var(--s) * .11) rgba(255,255,255,calc(.30 * var(--o))),
-            /* light at -45°: top-left lit, bottom-right in soft shade (rust, never black) */
-            inset calc(var(--s) * .03) calc(var(--s) * .03) calc(var(--s) * .05) rgba(255,255,255,calc(.28 * var(--o))),
-            inset calc(var(--s) * -.03) calc(var(--s) * -.03) calc(var(--s) * .06) rgba(183,65,14,calc(.16 * var(--o))); }
-  /* glass rim: a 1.5px gradient stroke, strongest where the light hits */
-  .tile::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
-                  background: linear-gradient(135deg,
-                    rgba(255,255,255,calc(.80 * var(--o))) 0%,
-                    rgba(255,255,255,calc(.18 * var(--o))) 35%,
-                    rgba(255,255,255,calc(.06 * var(--o))) 60%,
-                    rgba(255,255,255,calc(.45 * var(--o))) 100%);
-                  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-                  -webkit-mask-composite: xor;
-                          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  html, body { margin: 0; height: 100%; background: #fff3ea; overflow: hidden; }
+  .stage { position: fixed; inset: 0; height: 100vh; height: 100svh; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
 </style>
 </head>
 <body>
-<div class="stage" aria-hidden="true">
-  <div class="blob rust"></div>
-  <div class="blob hot"></div>
-  <div class="tiles" id="tiles"></div>
-</div>
+<div class="stage" aria-hidden="true"><canvas id="cubes"></canvas></div>
 
 <script>
-  const tiles = document.getElementById("tiles");
-  function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+  /* Cubic pattern gradient.
+     The whole screen is a grid of small touching squares. Each square takes the colour of the
+     gradient under it and gets a soft cube shading (lighter top, deeper bottom, lit rim).
+     Where the hero text sits — centre on desktop, left side on phones — the colour fades to a
+     soft cream so the squares turn faint and low-contrast and the text stays readable.
+     Gradient: "Industrial Rust Glow" 45° — #FFE8D6 → #FF7722 → #B7410E. No black anywhere. */
 
-  // Layout taken from the reference (8 columns): full rows at the bottom, then three
-  // stepped rows on top. Gaps are given as column ranges in fractions of the width,
-  // so the same shape scales to any screen.
-  const STEPS = [
-    f => f < .125 || f > .375,   // 3rd row from the top: gap over the 2nd–3rd columns
-    f => f < .125 || f > .5,     // 2nd row: wider gap, a lone tile stays at the far left
-    (f, x, cols) => x === Math.floor(cols * .75),   // top row: a single tile at three quarters across
+  const STOPS = [
+    [0,   [255, 232, 214]],   // #FFE8D6
+    [.16, [255, 178, 122]],
+    [.42, [255, 119,  34]],   // #FF7722
+    [.62, [242, 102,  26]],
+    [.80, [212,  83,  19]],
+    [1,   [183,  65,  14]],   // #B7410E
   ];
+  const CREAM = [255, 243, 234];  // quiet zone behind the text
+  const RUST  = [183,  65,  14];
+  const WHITE = [255, 255, 255];
 
-  function build() {
-    const w = innerWidth, h = innerHeight;
-    // Tiles touch edge to edge; ~6 across a phone, ~10% of the height on wide screens
-    const cols = Math.max(6, Math.round(w / Math.min(w / 6, h * .1)));
-    const size = w / cols;
-    // The shape reaches ~70% of the screen height, like in the reference
-    const rows = Math.max(STEPS.length + 4, Math.round(h * .7 / size));
-    const full = rows - STEPS.length;
-    const r = rand(5);
-    let html = "";
-    for (let y = 0; y < rows; y++) {                            // y = 0 is the bottom row
-      const step = y - full;                                     // < 0 for full rows
-      const o = step < 0 ? 1 - (y / full) * .2 : [.72, .6, .5][step];   // upper rows fade a little
-      for (let x = 0; x < cols; x++) {
-        const f = (x + .5) / cols;
-        if (step >= 0 && !STEPS[step](f, x, cols)) continue;
-        html += `<span class="tile" style="--s:${size}px;--o:${o.toFixed(2)};--a:${(.20 + r() * .12).toFixed(2)};left:${x * size}px;bottom:${y * size}px;width:${size}px;height:${size}px"></span>`;
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const rgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const lum = c => (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) / 255;
+
+  function ramp(t) {
+    t = Math.min(1, Math.max(0, t));
+    for (let i = 1; i < STOPS.length; i++) {
+      if (t <= STOPS[i][0]) {
+        const [p0, c0] = STOPS[i - 1], [p1, c1] = STOPS[i];
+        return mix(c0, c1, (t - p0) / (p1 - p0));
       }
     }
-    tiles.innerHTML = html;
+    return STOPS[STOPS.length - 1][1];
   }
-  build();
-  let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(build, 150); });
+
+  // Where the hero text will sit
+  function textZone(W, H) {
+    return W >= 760
+      ? { cx: W * .5,  cy: H * .48, rx: Math.min(W * .36, 640), ry: H * .30 }   // desktop: centred
+      : { cx: W * .40, cy: H * .40, rx: W * .70,               ry: H * .23 };   // phone: left side
+  }
+
+  // Colour of the field at a point
+  function field(x, y, W, H, z) {
+    let c = ramp((x + (H - y)) / (W + H));                       // 45°, peach bottom-left → rust top-right
+    const g = Math.hypot(x / W, (H - y) / H);                    // soft peach glow in the bottom-left corner
+    c = mix(c, STOPS[0][1], (1 - smooth(0, .45, g)) * .55);
+    const d = Math.hypot((x - z.cx) / z.rx, (y - z.cy) / z.ry);  // 0 at the text centre, 1 at its edge
+    return mix(c, CREAM, (1 - smooth(.55, 1.25, d)) * .94);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  const canvas = document.getElementById("cubes");
+  const ctx = canvas.getContext("2d");
+
+  function draw() {
+    const W = canvas.clientWidth, H = canvas.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const z = textZone(W, H);
+    const target = W >= 760 ? 40 : 36;                           // ~36–40px squares
+    const cols = Math.round(W / target), size = W / cols;
+    const rows = Math.ceil(H / size);
+    const gap = 1.5, r = size * .2;
+
+    // seams: a smooth copy of the field, a touch lighter (or a touch deeper in the cream zone).
+    // Rendered small and scaled up so it stays continuous instead of stepping per cell.
+    const sw = Math.ceil(W / 8), sh = Math.ceil(H / 8);
+    const off = document.createElement("canvas"); off.width = sw; off.height = sh;
+    const octx = off.getContext("2d"), img = octx.createImageData(sw, sh);
+    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+      const c = field((i + .5) * W / sw, (j + .5) * H / sh, W, H, z);
+      const k = mix(mix(c, WHITE, .22), mix(c, RUST, .07), smooth(.82, .93, lum(c)));
+      const o = (j * sw + i) * 4;
+      img.data[o] = k[0]; img.data[o + 1] = k[1]; img.data[o + 2] = k[2]; img.data[o + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(off, 0, 0, W, H);
+
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const px = x * size + gap / 2, py = y * size + gap / 2, s = size - gap;
+      const top = field(px + s / 2, py, W, H, z);
+      const mid = field(px + s / 2, py + s / 2, W, H, z);
+      const bot = field(px + s / 2, py + s, W, H, z);
+      const strength = 1 - smooth(.86, .97, lum(mid));           // cube shading fades out in the cream zone
+
+      // body: frosted, lighter at the top, deeper at the bottom
+      const body = ctx.createLinearGradient(px, py, px, py + s);
+      body.addColorStop(0,   rgb(mix(top, WHITE, .16 * strength + .02)));
+      body.addColorStop(.55, rgb(mid));
+      body.addColorStop(1,   rgb(mix(bot, RUST, .10 * strength)));
+      roundRect(ctx, px, py, s, s, r);
+      ctx.fillStyle = body;
+      ctx.fill();
+
+      // soft inner glow (frost)
+      const glow = ctx.createRadialGradient(px + s * .5, py + s * .42, 0, px + s * .5, py + s * .42, s * .62);
+      glow.addColorStop(0, `rgba(255,255,255,${.10 * strength + .02})`);
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = glow;
+      ctx.fill();
+
+      // rim lit from the top-left (-45°)
+      const rim = ctx.createLinearGradient(px, py, px + s, py + s);
+      rim.addColorStop(0,   `rgba(255,255,255,${.55 * strength + .12})`);
+      rim.addColorStop(.45, "rgba(255,255,255,0.04)");
+      rim.addColorStop(1,   `rgba(255,255,255,${.22 * strength + .05})`);
+      roundRect(ctx, px + .5, py + .5, s - 1, s - 1, r);
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  draw();
+  let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(draw, 120); });
 </script>
 </body>
 </html>
