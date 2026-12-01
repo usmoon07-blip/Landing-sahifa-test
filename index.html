@@ -28,7 +28,7 @@
   /* Matte "marshmallow" tiles: big soft squares in a tight grid with thin seams,
      full rows at the bottom, sparse at the top, offset so the left column is cut off.
      No mask/opacity on tiles or their parent: either would cut them off from the backdrop they blur. */
-  .tiles { position: absolute; left: 0; right: 0; bottom: 0; height: 78%; pointer-events: none; }
+  .tiles { position: absolute; inset: 0; pointer-events: none; }
   /* Tiles touch edge to edge; a soft rust rim and a lighter frosted body keep each one readable */
   .tile { position: absolute; border-radius: calc(var(--s) * .14);
           background: rgba(255,240,228,calc(var(--a) * var(--o)));
@@ -49,25 +49,32 @@
   const tiles = document.getElementById("tiles");
   function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
+  // Layout taken from the reference (8 columns): full rows at the bottom, then three
+  // stepped rows on top. Gaps are given as column ranges in fractions of the width,
+  // so the same shape scales to any screen.
+  const STEPS = [
+    f => f < .125 || f > .375,   // 3rd row from the top: gap over the 2nd–3rd columns
+    f => f < .125 || f > .5,     // 2nd row: wider gap, a lone tile stays at the far left
+    (f, x, cols) => x === Math.floor(cols * .75),   // top row: a single tile at three quarters across
+  ];
+
   function build() {
-    const w = innerWidth;
-    // Small tiles that touch each other: ~6 across a phone
-    const size = Math.min(w / 6, 96);
-    const gap = 0;
-    const step = size + gap;
-    const startX = -size * .5;                                  // left column half on screen
-    const cols = Math.ceil((w - startX) / step);
-    const rows = Math.ceil(tiles.clientHeight / step) + 1;
+    const w = innerWidth, h = innerHeight;
+    // Tiles touch edge to edge; ~6 across a phone, ~10% of the height on wide screens
+    const cols = Math.max(6, Math.round(w / Math.min(w / 6, h * .1)));
+    const size = w / cols;
+    // The shape reaches ~70% of the screen height, like in the reference
+    const rows = Math.max(STEPS.length + 4, Math.round(h * .7 / size));
+    const full = rows - STEPS.length;
     const r = rand(5);
     let html = "";
-    for (let y = 0; y < rows; y++) {
-      const up = y / Math.max(1, rows - 1);                     // 0 = bottom row, 1 = top row
+    for (let y = 0; y < rows; y++) {                            // y = 0 is the bottom row
+      const step = y - full;                                     // < 0 for full rows
+      const o = step < 0 ? 1 - (y / full) * .2 : [.72, .6, .5][step];   // upper rows fade a little
       for (let x = 0; x < cols; x++) {
-        const right = x / Math.max(1, cols - 1);
-        const keep = up < .55 ? 1 : 1.1 - (up - .55) * 2.2 + right * .5;   // upper rows thin out, keep the right side
-        if (r() > keep) continue;
-        const o = Math.min(1, (1 - up * .55) * (.88 + r() * .12));
-        html += `<span class="tile" style="--s:${size}px;--o:${o.toFixed(2)};--a:${(.20 + r() * .12).toFixed(2)};left:${startX + x * step}px;bottom:${y * step - size * .2}px;width:${size}px;height:${size}px"></span>`;
+        const f = (x + .5) / cols;
+        if (step >= 0 && !STEPS[step](f, x, cols)) continue;
+        html += `<span class="tile" style="--s:${size}px;--o:${o.toFixed(2)};--a:${(.20 + r() * .12).toFixed(2)};left:${x * size}px;bottom:${y * size}px;width:${size}px;height:${size}px"></span>`;
       }
     }
     tiles.innerHTML = html;
