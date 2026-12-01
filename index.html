@@ -33,30 +33,26 @@
             -webkit-mask: linear-gradient(0deg, #000 0%, rgba(0,0,0,.6) 30%, transparent 50%);
                     mask: linear-gradient(0deg, #000 0%, rgba(0,0,0,.6) 30%, transparent 50%); }
 
-  /* Liquid glass tiles: dense at the bottom, fading out by mid-screen */
-  .tiles { position: absolute; left: 0; right: 0; bottom: 0; height: 52%; pointer-events: none;
-           -webkit-mask: linear-gradient(0deg, #000 0%, #000 25%, rgba(0,0,0,.5) 60%, transparent 100%);
-                   mask: linear-gradient(0deg, #000 0%, #000 25%, rgba(0,0,0,.5) 60%, transparent 100%); }
-  .tile { position: absolute; border-radius: calc(var(--s) * .16);
-          background:
-            radial-gradient(120% 90% at 30% 0%, rgba(255,255,255,.55), rgba(255,255,255,0) 55%),
-            linear-gradient(160deg, rgba(255,255,255,.28), rgba(255,255,255,.06) 60%, rgba(255,255,255,.14));
-          -webkit-backdrop-filter: blur(14px) saturate(170%) brightness(1.06);
-                  backdrop-filter: blur(14px) saturate(170%) brightness(1.06);
-          border: 1px solid rgba(255,255,255,.5);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -14px 24px -12px rgba(255,255,255,.35), 0 10px 30px -18px rgba(255,74,18,.55);
-          opacity: var(--o);
-          transition: opacity .9s ease, transform .9s cubic-bezier(.2,.8,.2,1);
-          animation: breathe var(--d) ease-in-out var(--dl) infinite alternate; }
-  .tile.lit { opacity: min(1, calc(var(--o) + .35)); transform: translateY(-3px); }
-  @keyframes breathe { from { transform: translateY(0); } to { transform: translateY(calc(var(--s) * -.04)); } }
-  @media (prefers-reduced-motion: reduce) { .tile { animation: none; } }
+  /* Matte "marshmallow" tiles: soft frosted pillows in a tight grid,
+     full rows at the bottom, thinning out and fading by mid-screen */
+  /* no mask here: a mask would cut the tiles off from the backdrop they blur */
+  .tiles { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; pointer-events: none; }
+  /* Fading is done with alpha and blur strength, not opacity:
+     opacity would let the sharp stripes behind show through the frosted glass */
+  .tile { position: absolute; border-radius: calc(var(--s) * .17);
+          background: rgba(255,255,255,calc(var(--a) * var(--o)));
+          -webkit-backdrop-filter: blur(calc(20px * var(--o))) saturate(115%);
+                  backdrop-filter: blur(calc(20px * var(--o))) saturate(115%);
+          box-shadow:
+            inset 0 0 calc(var(--s) * .22) rgba(255,255,255,calc(.22 * var(--o))),
+            inset 0 calc(var(--s) * -.06) calc(var(--s) * .18) rgba(255,74,18,calc(.10 * var(--o))),
+            0 0 calc(var(--s) * .08) rgba(255,255,255,calc(.10 * var(--o))); }
 </style>
 </head>
 <body>
 <div class="stage" aria-hidden="true">
-  <div class="tiles" id="tiles"></div>
   <div class="flutes"></div>
+  <div class="tiles" id="tiles"></div>
 </div>
 
 <script>
@@ -65,18 +61,20 @@
 
   function build() {
     const w = innerWidth;
-    const cols = w < 560 ? 5 : w < 1000 ? 7 : 10;
-    const gap = w < 560 ? 6 : 10;
+    const cols = Math.max(5, Math.round(w / 92));             // ~92px squares, like the reference
+    const gap = 3;
     const size = (w - gap * (cols - 1)) / cols;
     const rows = Math.ceil(tiles.clientHeight / (size + gap)) + 1;
-    const r = rand(7);
+    const r = rand(11);
     let html = "";
     for (let y = 0; y < rows; y++) {
       const up = y / Math.max(1, rows - 1);                    // 0 = bottom row, 1 = top row
       for (let x = 0; x < cols; x++) {
-        if (r() > 1 - up * .85) continue;                      // fewer tiles as they rise
-        const o = (0.95 - up * .55) * (.7 + r() * .3);
-        html += `<span class="tile" style="--s:${size}px;--o:${o.toFixed(2)};--d:${(5 + r() * 5).toFixed(1)}s;--dl:-${(r() * 6).toFixed(1)}s;left:${x * (size + gap)}px;bottom:${y * (size + gap) - size * .35}px;width:${size}px;height:${size}px"></span>`;
+        const right = x / Math.max(1, cols - 1);               // upper rows keep more tiles on the right
+        const keep = up < .3 ? 1 : 1 - (up - .3) * 1.5 + right * .4;
+        if (r() > keep) continue;
+        const o = Math.pow(1 - up, .9) * (.85 + r() * .15);    // fade out as they rise
+        html += `<span class="tile" style="--s:${size}px;--o:${o.toFixed(2)};--a:${(.07 + r() * .14).toFixed(2)};left:${x * (size + gap)}px;bottom:${y * (size + gap) - size * .3}px;width:${size}px;height:${size}px"></span>`;
       }
     }
     tiles.innerHTML = html;
@@ -84,13 +82,6 @@
   build();
   let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(build, 150); });
 
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    setInterval(() => {
-      const list = tiles.children; if (!list.length) return;
-      const el = list[Math.floor(Math.random() * list.length)];
-      el.classList.add("lit"); setTimeout(() => el.classList.remove("lit"), 1600);
-    }, 900);
-  }
 </script>
 </body>
 </html>
