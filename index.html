@@ -19,8 +19,8 @@
 
 <script>
   /* Cubic pattern gradient.
-     The whole screen is a grid of small touching squares. Each square takes the colour of the
-     gradient under it and gets a soft cube shading (lighter top, deeper bottom, lit rim).
+     The whole screen is a straight grid of small touching squares. Each square is a flat,
+     matte, frosted tile in the colour of the gradient under it.
      Where the hero text sits — centre on desktop, left side on phones — the colour fades to a
      soft cream so the squares turn faint and low-contrast and the text stays readable.
      Gradient: "Industrial Rust Glow" 45° — #FFE8D6 → #FF7722 → #B7410E. No black anywhere. */
@@ -83,19 +83,25 @@
   const ctx = canvas.getContext("2d");
 
   function draw() {
-    const W = canvas.clientWidth, H = canvas.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = canvas.clientWidth, H = canvas.clientHeight, dpr = devicePixelRatio || 1;
+    // Work in whole device pixels so every square, gap and edge lands on the pixel grid
+    // and the grid stays perfectly straight and even.
+    const DW = Math.round(W * dpr), DH = Math.round(H * dpr);
+    canvas.width = DW; canvas.height = DH;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const sx = W / DW, sy = H / DH;                               // device px → css px for field()
 
     const z = textZone(W, H);
-    const target = W >= 760 ? 40 : 36;                           // ~36–40px squares
-    const cols = Math.round(W / target), size = W / cols;
-    const rows = Math.ceil(H / size);
-    const gap = 1.5, r = size * .2;
+    const target = (W >= 760 ? 40 : 36) * dpr;                    // ~36–40 css px squares
+    const cols = Math.max(1, Math.round(DW / target));
+    const cell = Math.floor(DW / cols);                           // integer cell size
+    const ox = Math.floor((DW - cols * cell) / 2);                // centre the leftover pixels
+    const rows = Math.ceil(DH / cell);
+    const gap = Math.max(1, Math.round(1.5 * dpr));
+    const s = cell - gap, r = Math.round(s * .2);
 
-    // seams: a smooth copy of the field, a touch lighter (or a touch deeper in the cream zone).
-    // Rendered small and scaled up so it stays continuous instead of stepping per cell.
-    const sw = Math.ceil(W / 8), sh = Math.ceil(H / 8);
+    // seams: a smooth copy of the field, a touch lighter (a touch deeper in the cream zone)
+    const sw = Math.ceil(DW / 16), sh = Math.ceil(DH / 16);
     const off = document.createElement("canvas"); off.width = sw; off.height = sh;
     const octx = off.getContext("2d"), img = octx.createImageData(sw, sh);
     for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
@@ -106,39 +112,46 @@
     }
     octx.putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(off, 0, 0, W, H);
+    ctx.drawImage(off, 0, 0, DW, DH);
 
+    /* Square look = the Figma Glass settings, nothing added:
+         Frost 100        → flat, fully frosted fill: the average colour under the square
+         Light -45° · 80% → a fine rim, brightest on the top-left edge, fainter bottom-right
+         Refraction 100 · Depth 70 → a soft lighter band just inside the edge
+         Dispersion 0 · Splay 0    → no colour fringes, no spread */
+    const lw = Math.max(1, Math.round(dpr));
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const px = x * size + gap / 2, py = y * size + gap / 2, s = size - gap;
-      const top = field(px + s / 2, py, W, H, z);
-      const mid = field(px + s / 2, py + s / 2, W, H, z);
-      const bot = field(px + s / 2, py + s, W, H, z);
-      const strength = 1 - smooth(.86, .97, lum(mid));           // cube shading fades out in the cream zone
+      const X = ox + x * cell + Math.floor(gap / 2), Y = y * cell + Math.floor(gap / 2);
 
-      // body: frosted, lighter at the top, deeper at the bottom
-      const body = ctx.createLinearGradient(px, py, px, py + s);
-      body.addColorStop(0,   rgb(mix(top, WHITE, .16 * strength + .02)));
-      body.addColorStop(.55, rgb(mid));
-      body.addColorStop(1,   rgb(mix(bot, RUST, .10 * strength)));
-      roundRect(ctx, px, py, s, s, r);
-      ctx.fillStyle = body;
+      // average of the field under the square (3×3 samples)
+      let c = [0, 0, 0];
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+        const f = field((X + s * (i + .5) / 3) * sx, (Y + s * (j + .5) / 3) * sy, W, H, z);
+        c[0] += f[0] / 9; c[1] += f[1] / 9; c[2] += f[2] / 9;
+      }
+
+      roundRect(ctx, X, Y, s, s, r);
+      ctx.fillStyle = rgb(mix(c, WHITE, .06));                    // frosted, flat, matte
       ctx.fill();
 
-      // soft inner glow (frost)
-      const glow = ctx.createRadialGradient(px + s * .5, py + s * .42, 0, px + s * .5, py + s * .42, s * .62);
-      glow.addColorStop(0, `rgba(255,255,255,${.10 * strength + .02})`);
-      glow.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = glow;
-      ctx.fill();
+      // depth band: soft light just inside the edge
+      ctx.save();
+      ctx.clip();
+      for (const [k, a] of [[.17, .035], [.11, .04], [.06, .05]]) {
+        ctx.lineWidth = s * k * 2;
+        ctx.strokeStyle = `rgba(255,255,255,${a})`;
+        ctx.stroke();
+      }
+      ctx.restore();
 
-      // rim lit from the top-left (-45°)
-      const rim = ctx.createLinearGradient(px, py, px + s, py + s);
-      rim.addColorStop(0,   `rgba(255,255,255,${.55 * strength + .12})`);
-      rim.addColorStop(.45, "rgba(255,255,255,0.04)");
-      rim.addColorStop(1,   `rgba(255,255,255,${.22 * strength + .05})`);
-      roundRect(ctx, px + .5, py + .5, s - 1, s - 1, r);
+      // rim, light from -45° at 80%
+      const rim = ctx.createLinearGradient(X, Y, X + s, Y + s);
+      rim.addColorStop(0,   "rgba(255,255,255,0.48)");
+      rim.addColorStop(.5,  "rgba(255,255,255,0.06)");
+      rim.addColorStop(1,   "rgba(255,255,255,0.20)");
+      roundRect(ctx, X + lw / 2, Y + lw / 2, s - lw, s - lw, r);
       ctx.strokeStyle = rim;
-      ctx.lineWidth = 1;
+      ctx.lineWidth = lw;
       ctx.stroke();
     }
   }
