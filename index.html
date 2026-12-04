@@ -116,8 +116,8 @@
     const cell = Math.floor(DW / cols);
     const ox = Math.floor((DW - cols * cell) / 2);
     const rows = Math.ceil(DH / cell);
-    const gap = Math.max(1, Math.round(cell * .018));             // hairline seam, as in the reference
-    const s = cell - gap, r = Math.round(s * .11);
+    const gap = Math.max(1, Math.round(cell * .03));              // squares touch; only a hairline seam
+    const s = cell - gap, r = Math.round(s * .17);
     const px = v => v / dpr;                                       // device → css px
 
     // 2) hairline column guides through the grey part, fading out where the colour starts
@@ -133,52 +133,69 @@
       ctx.fillRect(Math.round(X - .5), 0, Math.max(1, Math.round(dpr * .75)), DH);
     }
 
-    // 3) frosted squares — matte blur, like the reference:
-    //    each square shows the colour behind it blurred *inside its own outline*, so every
-    //    square reads as its own soft block of colour (a gentle step from its neighbours),
-    //    lightly whitened; the thin seams between them keep the raw, deeper colour.
-    //    No outline stroke: the edge is only a soft lighter band inside the square.
-    const avg = (cx, cy, rad) => {                                // colour behind, blurred over a small area
-      let c = [0, 0, 0], n = 0;
-      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-        const f = ramp(heat(px(cx + i * rad), px(cy + j * rad), B, W, H));
-        c[0] += f[0]; c[1] += f[1]; c[2] += f[2]; n++;
-      }
-      return [c[0] / n, c[1] / n, c[2] / n];
-    };
-    const rnd = rand(9);
+    // 3) glass squares — the Figma "Glass" effect from the tutorial video:
+    //      Light -43° · 5%   → almost no highlight, just a whisper of rim on the top-left
+    //      Refraction 100 · Depth 100 · Splay 100 → every square is a small lens: towards its
+    //                          edges it shows colour from further out, so each square carries its
+    //                          own soft internal gradient and squares on the colour's border turn
+    //                          pale where they look out onto the grey
+    //      Frost 50          → a moderate milky softening
+    //      Dispersion 100    → a faint warm/cool split at the very edge
+    //    Squares touch (30×30-style grid); only a hairline seam and the rounded corners show
+    //    the raw colour behind. Over plain grey every square is invisible.
+    const col = (cx, cy) => ramp(heat(px(cx), px(cy), B, W, H));
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
       const X = ox + x * cell + Math.floor(gap / 2), Y = DH - (y + 1) * cell + Math.floor(gap / 2);   // grid anchored to the bottom
-      const k = heat(px(X + s / 2), px(Y + s / 2), B, W, H);
-      const vis = smooth(.02, .30, k);                             // fades out to nothing over plain grey
-      const frosty = rnd() < .15;                                  // a few squares are whiter than the rest
-      const frost = ((frosty ? .16 + rnd() * .06 : .04 + rnd() * .04) + .22 * (1 - smooth(.08, .5, k))) * vis;   // edge squares read whiter, as in the reference
-      const tint = 1 + rnd() * .03;                              // tiny per-square tone variation
-      if (vis < .01) { rnd(); continue; }
+      const cx = X + s / 2, cy = Y + s / 2;
+      const k = heat(px(cx), px(cy), B, W, H);
+      const near = Math.max(k, heat(px(cx), px(cy + s * 1.2), B, W, H), heat(px(cx + s * 1.2), px(cy), B, W, H));
+      const vis = smooth(.01, .22, near);                         // one pale ring of squares beyond the colour, then nothing
+      if (vis < .01) continue;
+      const frost = .10 * vis;                                     // Frost 50
 
-      // blurred colour inside the square: top-left and bottom-right halves, each averaged
-      const q = s * .45;
-      const tl = avg(X + s * .3, Y + s * .3, q), br = avg(X + s * .7, Y + s * .7, q);
-      const shade = c => mix(mix(c, WHITE, frost), c, 0).map(v => Math.min(255, v * tint));
+      // lens: centre shows what is right behind, edges show what lies ~1 square further out
+      const c0 = col(cx, cy);
       roundRect(ctx, X, Y, s, s, r);
-      const body = ctx.createLinearGradient(X, Y, X + s, Y + s);
-      body.addColorStop(0, rgb(shade(tl)));
-      body.addColorStop(1, rgb(shade(br)));
-      ctx.fillStyle = body;
+      ctx.fillStyle = rgb(mix(c0, WHITE, frost));
       ctx.fill();
-
-      // soft lighter glow just inside the edge (the frosted glass edge), no hard outline:
-      // an inset shadow in white, blurred smoothly
       ctx.save(); ctx.clip();
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const ce = mix(col(cx + dx * s * 1.05, cy + dy * s * 1.05), WHITE, frost);
+        const ex = cx + dx * s / 2, ey = cy + dy * s / 2;         // that edge
+        const g = ctx.createLinearGradient(ex, ey, cx - dx * s * .05, cy - dy * s * .05);
+        g.addColorStop(0, `rgba(${ce[0] | 0},${ce[1] | 0},${ce[2] | 0},${(.85 * vis).toFixed(3)})`);
+        g.addColorStop(.55, `rgba(${ce[0] | 0},${ce[1] | 0},${ce[2] | 0},${(.25 * vis).toFixed(3)})`);
+        g.addColorStop(1, `rgba(${ce[0] | 0},${ce[1] | 0},${ce[2] | 0},0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(X, Y, s, s);
+      }
+
+      // frost: a soft milky glow just inside the edge (smooth inset shadow, no outline)
       const ring = new Path2D();
       ring.rect(X - s, Y - s, s * 3, s * 3);
-      roundRect(ctx, X, Y, s, s, r);
       ring.addPath(new Path2D(roundPath(X, Y, s, s, r)));
-      ctx.shadowColor = `rgba(255,255,255,${(.30 * vis).toFixed(3)})`;
-      ctx.shadowBlur = s * .22;
-      ctx.fillStyle = "rgba(255,255,255,1)";
+      ctx.shadowColor = `rgba(255,255,255,${(.24 * vis).toFixed(3)})`;
+      ctx.shadowBlur = s * .16;
+      ctx.fillStyle = "#fff";
       ctx.fill(ring, "evenodd");
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+
+      // dispersion: faint warm edge bottom-right, cool edge top-left
+      const lw = Math.max(1, Math.round(dpr));
+      const disp = ctx.createLinearGradient(X, Y, X + s, Y + s);
+      disp.addColorStop(0, `rgba(200,220,255,${(.10 * vis).toFixed(3)})`);
+      disp.addColorStop(.5, "rgba(255,255,255,0)");
+      disp.addColorStop(1, `rgba(255,190,140,${(.12 * vis).toFixed(3)})`);
+      ctx.strokeStyle = disp; ctx.lineWidth = lw * 2;
+      roundRect(ctx, X, Y, s, s, r); ctx.stroke();
       ctx.restore();
+
+      // light -43° at 5%: a barely-there rim on the top-left
+      const rim = ctx.createLinearGradient(X, Y, X + s * .5, Y + s * .5);
+      rim.addColorStop(0, `rgba(255,255,255,${(.10 * vis).toFixed(3)})`);
+      rim.addColorStop(1, "rgba(255,255,255,0)");
+      roundRect(ctx, X + lw / 2, Y + lw / 2, s - lw, s - lw, r);
+      ctx.strokeStyle = rim; ctx.lineWidth = lw; ctx.stroke();
     }
   }
 
