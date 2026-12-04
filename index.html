@@ -111,8 +111,8 @@
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     ctx.drawImage(off, 0, 0, DW, DH);
 
-    // grid: ~10 squares across a phone (as in the reference), ~72px on desktop
-    const cols = Math.max(6, Math.round(W / (W >= 760 ? 72 : W / 10)));
+    // grid: 30px squares on every screen, like the tutorial
+    const cols = Math.max(6, Math.round(W / 30));                 // 30×30 squares, as in the video
     const cell = Math.floor(DW / cols);
     const ox = Math.floor((DW - cols * cell) / 2);
     const rows = Math.ceil(DH / cell);
