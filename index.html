@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>usmoai</title>
-<meta name="theme-color" content="#ff7722">
+<meta name="theme-color" content="#f1f1f1">
 <link rel="icon" href="brand/usmoai/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="brand/usmoai/apple-touch-icon.png">
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #fff3ea; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #f1f1f1; overflow: hidden; }
   .stage { position: fixed; inset: 0; height: 100vh; height: 100svh; }
   .stage canvas { display: block; width: 100%; height: 100%; }
 </style>
@@ -18,61 +18,58 @@
 <div class="stage" aria-hidden="true"><canvas id="cubes"></canvas></div>
 
 <script>
-  /* Cubic pattern gradient.
-     The whole screen is a straight grid of small touching squares. Each square is a flat,
-     matte, frosted tile in the colour of the gradient under it.
-     Where the hero text sits — centre on desktop, left side on phones — the colour fades to a
-     soft cream so the squares turn faint and low-contrast and the text stays readable.
-     Colours: cream #FFF3EA, then #FFE8D6 → #FF7722 → #B7410E, laid out like the reference. No black anywhere. */
+  /* Built to match the reference post, measured from its pixels:
+     · A soft light-grey page (#F1F1F1).
+     · One big, very soft blob of colour in the lower right (centre on desktop),
+       fading into the grey toward the top and the left. Here in fire orange.
+     · A straight grid of frosted squares over the whole screen. Each square whitens and
+       smooths the colour under it; thin seams between squares show the raw, deeper colour.
+       Over the plain grey a square is practically invisible, so the squares "disappear"
+       on their own where the colour fades — nothing switches them off.
+     · Some squares are frostier (whiter) than their neighbours.
+     · Hairline column guides, aligned with the squares, run through the grey part.
+     The text area (top-left on phones, centre on desktop) stays on the plain grey. No black. */
 
-  const STOPS = [
-    [0,   [255, 232, 214]],   // #FFE8D6
-    [.16, [255, 178, 122]],
-    [.42, [255, 119,  34]],   // #FF7722
-    [.62, [242, 102,  26]],
-    [.80, [212,  83,  19]],
-    [1,   [183,  65,  14]],   // #B7410E
-  ];
-  const CREAM = [255, 243, 234];  // quiet zone behind the text
-  const RUST  = [183,  65,  14];
+  const GREY  = [241, 241, 241];  // #F1F1F1
   const WHITE = [255, 255, 255];
-
+  const STOPS = [                 // colour from its soft edge to its deepest point
+    [0,   GREY],
+    [.22, [255, 233, 218]],
+    [.45, [255, 204, 166]],
+    [.68, [255, 154,  92]],
+    [.86, [255, 112,  44]],
+    [1,   [244,  74,  16]],
+  ];
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const rgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
   const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-  const lum = c => (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) / 255;
-
   function ramp(t) {
     t = Math.min(1, Math.max(0, t));
-    for (let i = 1; i < STOPS.length; i++) {
-      if (t <= STOPS[i][0]) {
-        const [p0, c0] = STOPS[i - 1], [p1, c1] = STOPS[i];
-        return mix(c0, c1, (t - p0) / (p1 - p0));
-      }
+    for (let i = 1; i < STOPS.length; i++) if (t <= STOPS[i][0]) {
+      const [p0, c0] = STOPS[i - 1], [p1, c1] = STOPS[i];
+      return mix(c0, c1, (t - p0) / (p1 - p0));
     }
     return STOPS[STOPS.length - 1][1];
   }
 
-  // Where the hero text will sit
-  function textZone(W, H) {
+  // Colour placement, measured on the reference: the colour's upper-left edge is a soft
+  // diagonal from the bottom-left corner up to about half height at the right edge; the grey
+  // above it stays clean. Inside, it is mostly light, deepening only toward the bottom,
+  // a little right of centre. Desktop uses a flatter diagonal so the centred text stays on grey.
+  function blob(W, H) {
     return W >= 760
-      ? { cx: W * .5,  cy: H * .48, rx: Math.min(W * .36, 640), ry: H * .30 }   // desktop: centred
-      : { cx: W * .40, cy: H * .40, rx: W * .70,               ry: H * .23 };   // phone: left side
+      ? { p0: [-.10, .96], p1: [1, .40], core: [.70, 1.0], cw: .40, ch: .38 }
+      : { p0: [-.14, .98], p1: [.92, .34], core: [.62, 1.0], cw: .42, ch: .30 };
   }
 
-  // Colour of the field at a point.
-  // Same layout as the reference: a broad band of colour running from the top-right corner
-  // down to the bottom (left of centre), deepest at the bottom, fading to cream on both sides —
-  // a large calm area in the top-left and a lighter bottom-right corner. In fire orange.
-  const BAND_A = [1.05, -.05], BAND_B = [.35, 1.05], BAND_W = .38;
-  function field(x, y, W, H, z) {
+  // 0 = plain grey, 1 = deepest colour
+  function heat(x, y, B, W, H) {
     const u = x / W, v = y / H;
-    const dx = BAND_B[0] - BAND_A[0], dy = BAND_B[1] - BAND_A[1], len = Math.hypot(dx, dy);
-    const dist = Math.abs((u - BAND_A[0]) * dy - (v - BAND_A[1]) * dx) / len;   // distance to the band's centre line
-    const k = Math.exp(-((dist / BAND_W) ** 2)) * (.35 + .65 * v);                  // stronger toward the bottom
-    let c = mix(CREAM, ramp(k), smooth(0, .25, k));                         // cream → peach → orange → rust
-    const d = Math.hypot((x - z.cx) / z.rx, (y - z.cy) / z.ry);                 // 0 at the text centre, 1 at its edge
-    return mix(c, CREAM, (1 - smooth(.55, 1.25, d)) * .94);
+    const dx = B.p1[0] - B.p0[0], dy = B.p1[1] - B.p0[1];
+    const side = (dx * (v - B.p0[1]) - dy * (u - B.p0[0])) / Math.hypot(dx, dy);   // > 0 below/right of the edge
+    const edge = smooth(-.08, .30, side);
+    const depth = Math.exp(-(((u - B.core[0]) / B.cw) ** 2) - (((v - B.core[1]) / B.ch) ** 2));
+    return edge * (.5 + .5 * depth);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -85,84 +82,84 @@
     ctx.closePath();
   }
 
+  function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
   const canvas = document.getElementById("cubes");
   const ctx = canvas.getContext("2d");
 
   function draw() {
     const W = canvas.clientWidth, H = canvas.clientHeight, dpr = devicePixelRatio || 1;
-    // Work in whole device pixels so every square, gap and edge lands on the pixel grid
-    // and the grid stays perfectly straight and even.
-    const DW = Math.round(W * dpr), DH = Math.round(H * dpr);
+    const DW = Math.round(W * dpr), DH = Math.round(H * dpr);     // whole device pixels → straight, even grid
     canvas.width = DW; canvas.height = DH;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const sx = W / DW, sy = H / DH;                               // device px → css px for field()
+    const B = blob(W, H);
 
-    const z = textZone(W, H);
-    const target = (W >= 760 ? 40 : 36) * dpr;                    // ~36–40 css px squares
-    const cols = Math.max(1, Math.round(DW / target));
-    const cell = Math.floor(DW / cols);                           // integer cell size
-    const ox = Math.floor((DW - cols * cell) / 2);                // centre the leftover pixels
-    const rows = Math.ceil(DH / cell);
-    const gap = 0;                                                // squares sit right against each other
-    const s = cell - gap, r = Math.round(s * .2);
-
-    // seams: a smooth copy of the field, a touch lighter (a touch deeper in the cream zone)
-    const sw = Math.ceil(DW / 16), sh = Math.ceil(DH / 16);
+    // 1) page: grey with the soft blob (rendered small, scaled up smoothly)
+    const sw = Math.ceil(DW / 12), sh = Math.ceil(DH / 12);
     const off = document.createElement("canvas"); off.width = sw; off.height = sh;
     const octx = off.getContext("2d"), img = octx.createImageData(sw, sh);
     for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
-      const c = field((i + .5) * W / sw, (j + .5) * H / sh, W, H, z);
-      const k = mix(mix(c, WHITE, .22), mix(c, RUST, .07), smooth(.82, .93, lum(c)));
+      const c = ramp(heat((i + .5) * W / sw, (j + .5) * H / sh, B, W, H));
       const o = (j * sw + i) * 4;
-      img.data[o] = k[0]; img.data[o + 1] = k[1]; img.data[o + 2] = k[2]; img.data[o + 3] = 255;
+      img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
     }
     octx.putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     ctx.drawImage(off, 0, 0, DW, DH);
 
-    /* Square look = the Figma Glass settings, nothing added:
-         Frost 100        → flat, fully frosted fill: the average colour under the square
-         Light -45° · 80% → a fine rim, brightest on the top-left edge, fainter bottom-right
-         Refraction 100 · Depth 70 → a soft lighter band just inside the edge
-         Dispersion 0 · Splay 0    → no colour fringes, no spread */
-    const lw = Math.max(1, Math.round(dpr));
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const X = ox + x * cell + Math.floor(gap / 2), Y = y * cell + Math.floor(gap / 2);
+    // grid: ~10 squares across a phone (as in the reference), ~72px on desktop
+    const cols = Math.max(6, Math.round(W / (W >= 760 ? 72 : W / 10)));
+    const cell = Math.floor(DW / cols);
+    const ox = Math.floor((DW - cols * cell) / 2);
+    const rows = Math.ceil(DH / cell);
+    const gap = Math.max(2, Math.round(cell * .028));             // hairline seam, as in the reference
+    const s = cell - gap, r = Math.round(s * .13);
+    const px = v => v / dpr;                                       // device → css px
 
-      // average of the field under the square (3×3 samples)
-      let c = [0, 0, 0];
-      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
-        const f = field((X + s * (i + .5) / 3) * sx, (Y + s * (j + .5) / 3) * sy, W, H, z);
-        c[0] += f[0] / 9; c[1] += f[1] / 9; c[2] += f[2] / 9;
+    // 2) hairline column guides through the grey part, fading out where the colour starts
+    for (let x = 0; x <= cols; x++) {
+      const X = ox + x * cell + .5;
+      const g = ctx.createLinearGradient(0, 0, 0, DH);
+      for (let t = 0; t <= 1.0001; t += .1) {
+        const k = heat(px(X), H * t, B, W, H);
+        const a = .7 * smooth(.035, .06, t) * (1 - smooth(.04, .3, k));
+        g.addColorStop(Math.min(1, t), `rgba(214,214,214,${a.toFixed(3)})`);
       }
+      ctx.fillStyle = g;
+      ctx.fillRect(Math.round(X - .5), 0, Math.max(1, Math.round(dpr * .75)), DH);
+    }
 
-      // frosted, flat, matte; a soft halo in its own colour blurs the edge into its neighbours
+    // 3) frosted squares
+    const rnd = rand(9);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const X = ox + x * cell + Math.floor(gap / 2), Y = DH - (y + 1) * cell + Math.floor(gap / 2);   // grid anchored to the bottom
+      const k = heat(px(X + s / 2), px(Y + s / 2), B, W, H);
+      const frosty = rnd() < .15;                                  // a few squares are whiter than the rest
+      const a = (frosty ? .26 + rnd() * .10 : .10 + rnd() * .08) * smooth(.02, .30, k);
+      if (a < .004) continue;                                      // invisible on plain grey
+
+      // frost: whiten the colour under the square (the seams keep the raw colour)
       roundRect(ctx, X, Y, s, s, r);
-      const fill = rgb(mix(c, WHITE, .06));
-      ctx.fillStyle = fill;
-      ctx.shadowColor = fill; ctx.shadowBlur = s * .18;
+      ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
       ctx.fill();
-      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
 
-      // depth band: soft light just inside the edge
-      ctx.save();
-      ctx.clip();
-      for (const [k, a] of [[.17, .035], [.11, .04], [.06, .05]]) {
-        ctx.lineWidth = s * k * 2;
-        ctx.strokeStyle = `rgba(255,255,255,${a})`;
+      // soft lighter band just inside the edge
+      ctx.save(); ctx.clip();
+      for (const [w, f] of [[.20, .16], [.12, .20], [.06, .28]]) {
+        ctx.lineWidth = s * w * 2;
+        ctx.strokeStyle = `rgba(255,255,255,${(a * f).toFixed(3)})`;
         ctx.stroke();
       }
       ctx.restore();
 
-      // rim, light from -45° at 80%
+      // fine rim, brighter on the top-left
+      const lw = Math.max(1, Math.round(dpr * .8));
       const rim = ctx.createLinearGradient(X, Y, X + s, Y + s);
-      rim.addColorStop(0,   "rgba(255,255,255,0.30)");
-      rim.addColorStop(.5,  "rgba(255,255,255,0.03)");
-      rim.addColorStop(1,   "rgba(255,255,255,0.12)");
+      rim.addColorStop(0, `rgba(255,255,255,${(.55 * smooth(.02, .3, k)).toFixed(3)})`);
+      rim.addColorStop(.5, `rgba(255,255,255,${(.10 * smooth(.02, .3, k)).toFixed(3)})`);
+      rim.addColorStop(1, `rgba(255,255,255,${(.28 * smooth(.02, .3, k)).toFixed(3)})`);
       roundRect(ctx, X + lw / 2, Y + lw / 2, s - lw, s - lw, r);
-      ctx.strokeStyle = rim;
-      ctx.lineWidth = lw;
-      ctx.stroke();
+      ctx.strokeStyle = rim; ctx.lineWidth = lw; ctx.stroke();
     }
   }
 
